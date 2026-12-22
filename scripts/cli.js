@@ -43,6 +43,10 @@ function help() {
   automontage content init <id> --name <название>
                                       локальный паспорт контент-проекта
   automontage content check <id>       проверить паспорт перед исследованием тем
+  automontage content topic init <project-id> <topic-id> --title <тема>
+                                      создать карточку темы с источниками и хуками
+  automontage content topic check <project-id> <topic-id>
+                                      проверить тему перед сценарием
   automontage preview --project-dir . --brief brief/v01-draft.lesson.json
                                       собрать настоящий предпросмотр draft; полный 1080p –
                                       в качестве финала: «Утверждаю» сразу даёт финал копией
