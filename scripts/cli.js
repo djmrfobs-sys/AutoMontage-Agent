@@ -40,6 +40,9 @@ function help() {
                                       (--help: --accept, --ack-final-qa, --decline-final, --restore-final)
   automontage queue                   состояние очереди тяжёлых задач
   automontage lead-magnet --help      лид-магниты: обещание, сборка, проверка (для агента)
+  automontage content init <id> --name <название>
+                                      локальный паспорт контент-проекта
+  automontage content check <id>       проверить паспорт перед исследованием тем
   automontage preview --project-dir . --brief brief/v01-draft.lesson.json
                                       собрать настоящий предпросмотр draft; полный 1080p –
                                       в качестве финала: «Утверждаю» сразу даёт финал копией
@@ -194,6 +197,15 @@ function main(argv = process.argv.slice(2)) {
   if (argv[0] === 'motion') {
     try {
       execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'motion', 'build.js'), ...argv.slice(1)], {
+        stdio: 'inherit', cwd: process.cwd(), shell: false,
+      });
+    } catch (error) { process.exit(error.status || 1); }
+    process.exit(0);
+  }
+
+  if (argv[0] === 'content') {
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'content', 'cli.js'), ...argv.slice(1)], {
         stdio: 'inherit', cwd: process.cwd(), shell: false,
       });
     } catch (error) { process.exit(error.status || 1); }
