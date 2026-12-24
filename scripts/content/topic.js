@@ -40,8 +40,12 @@ function check(root, projectId, topicId) {
   const missing = [...passport.missing];
   if (!topic.audienceNeed.trim()) missing.push('audienceNeed');
   if (!topic.offerConnection.trim()) missing.push('offerConnection');
-  if (!topic.evidence.length) missing.push('evidence');
-  if (topic.hooks.length < 2) missing.push('hooks (минимум 2)');
+  if (!topic.evidence.length || topic.evidence.some(item => {
+    if (!item.claim.trim() || !item.source.trim()) return true;
+    const date = new Date(`${item.checkedAt}T00:00:00Z`);
+    return !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== item.checkedAt;
+  })) missing.push('evidence (тезис, источник и дата проверки)');
+  if (new Set(topic.hooks.map(hook => hook.trim()).filter(Boolean)).size < 2) missing.push('hooks (минимум 2 разных)');
   return { file, ready: missing.length === 0, missing };
 }
 

@@ -640,3 +640,10 @@ test('decline-final refuses an odd brief path and an unreadable state file', (t)
   assert.match(broken.text, /state\.json не читается/);
   assert.equal(fs.readFileSync(file, 'utf8'), '{"version":1,"archived":["folder:x"],"finalDeclined":"oops"}');
 });
+
+test('wordsAround gives the spoken words near a comment second', () => {
+  const { wordsAround } = require('../scripts/pult/inbox');
+  const words = [{ w: 'раз', s: 1, e: 1.5 }, { w: 'два', s: 5, e: 5.4 }, { w: 'три', s: 7, e: 7.3 }, { w: 'мимо', s: 20, e: 21 }];
+  assert.equal(wordsAround(words, 6), 'два три');
+  assert.equal(wordsAround(words, 40), '');
+});

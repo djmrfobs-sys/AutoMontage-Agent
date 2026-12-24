@@ -38,6 +38,8 @@ function help() {
   automontage pult --install-shortcut создать значок пульта (macOS/Windows)
   automontage inbox                   правки и утверждения из пульта для агента
                                       (--help: --accept, --ack-final-qa, --decline-final, --restore-final)
+  automontage highlights <файл> [--count 4] [--window 45] [--words words.json]
+                                      кандидаты в клипы длинного ролика по энергии звука
   automontage queue                   состояние очереди тяжёлых задач
   automontage lead-magnet --help      лид-магниты: обещание, сборка, проверка (для агента)
   automontage content init <id> --name <название>
@@ -307,6 +309,16 @@ function main(argv = process.argv.slice(2)) {
         stdio: 'inherit', cwd: process.cwd(), shell: false,
       });
     } catch (error) { process.exit(error.status || 1); }
+    process.exit(0);
+  }
+
+  // предфильтр длинных роликов: громкие «живые» окна по энергии звука, без нейросети
+  if (argv[0] === 'highlights') {
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'highlights.js'), ...argv.slice(1)], {
+        stdio: 'inherit', cwd: process.cwd(), shell: false,
+      });
+    } catch (e) { process.exit(e.status || 1); }
     process.exit(0);
   }
 

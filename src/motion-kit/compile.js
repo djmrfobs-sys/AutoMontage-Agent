@@ -106,7 +106,7 @@ export function compileLayer(plan, { fps, width, height, durationInFrames, words
   const cues = thinCues(sfxFromItems([...items, ...inserts], plan.sfx, { fps, library: sfxLibrary, durationInFrames }), { fps });
   const captions = plan.captions === false ? null : {
     chunks: buildChunks(words, plan.captions?.chunk),
-    lane: plan.captions?.lane || captionLane(width, height),
+    lane: plan.captions?.lane || captionLane(width, height, camera.face),
     // from/to обязаны быть конечными секундами с from < to – иначе captionSpans молча получил бы
     // NaN или окно задом наперёд (опечатка «until» вместо «to» в plan.js) и либо не вырезал бы
     // ничего, либо вырезал бы не то место, без единой ошибки на этапе layer check.

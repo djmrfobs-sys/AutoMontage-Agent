@@ -20,6 +20,7 @@ const USAGE = `Входящие пульта роликов – для аген�
 
   automontage inbox                              правки и утверждения из пульта
   automontage inbox --accept <папка> <id>        отметить правку выполненной
+  automontage inbox --pack <папка>               короткий пакет правок для новой сессии агента
   automontage inbox --accept-lead <папка|id> <id>  отметить запрос или правку лид-магнита
   automontage inbox --decline-final <папка>      финал утверждённой версии не нужен –
                                                  только по явным словам пользователя в чате
@@ -214,6 +215,41 @@ function sanitizeText(value) {
   return stripControls(value).replace(/\s+/g, ' ');
 }
 
+// Слова, сказанные около секунды правки: агенту в новой сессии не нужен весь транскрипт.
+function wordsAround(words, timeSec, radiusSec = 3) {
+  return words
+    .filter((word) => word.e >= timeSec - radiusSec && word.s <= timeSec + radiusSec)
+    .map((word) => String(word.w ?? word.t ?? '').trim())
+    .filter(Boolean)
+    .join(' ');
+}
+
+// Компактный контекст для правок в свежей сессии: ролик, активные файлы и правки со словами рядом.
+// Слова берутся по секунде видео, которое смотрел автор; у черновой нарезки – по секунде исходника.
+function formatRevisionPack(item, { projectsDir, cwd }) {
+  const dir = path.join(projectsDir, item.folder);
+  const { readProjectManifest } = require('../project/workspace');
+  const { collectWords } = require('../tighten');
+  const { normalizeWordTimings } = require('../transcript-words');
+  const manifest = readProjectManifest(dir);
+  let words = [];
+  try {
+    const file = resolveProjectPath(dir, manifest.transcript.words, { mustExist: true, type: 'file' });
+    words = collectWords(normalizeWordTimings(JSON.parse(fs.readFileSync(file, 'utf8'))));
+  } catch (_) { /* без транскрипта пакет собирается без слов */ }
+  const layers = fs.readdirSync(dir).filter((name) => /^motion-v\d+$/.test(name)).sort();
+  const lines = [formatInbox([item], { projectsDir, cwd }), '', '## Контекст',
+    `- исходник: ревизия ${manifest.source.revision}, \`${stripControls(manifest.source.localPath)}\``,
+    `- активный brief: ${manifest.currentBrief ? `\`${stripControls(String(manifest.currentBrief.path ?? manifest.currentBrief))}\`` : 'нет'}`,
+    `- последний слой: ${layers.length ? `\`${layers[layers.length - 1]}\`` : 'нет'}`];
+  for (const comment of item.comments) {
+    const at = Number.isFinite(comment.sourceTimeSec) ? comment.sourceTimeSec : comment.timeSec;
+    const said = sanitizeText(wordsAround(words, at));
+    if (said) lines.push(`- около правки \`${stripControls(comment.id)}\` звучит: «${said}»`);
+  }
+  return lines.join('\n');
+}
+
 function formatInbox(items, { projectsDir, cwd = process.cwd() }) {
   if (!items.length) return 'Во входящих пульта пусто.';
   const display = (absolute) => {
@@ -285,6 +321,7 @@ function parseInboxOptions(argv, { root = ROOT } = {}) {
     declineFinal: null,
     restoreFinal: null,
     ackFinalQa: null,
+    pack: null,
     help: false,
   };
   for (let index = 0; index < argv.length; index += 1) {
@@ -302,6 +339,15 @@ function parseInboxOptions(argv, { root = ROOT } = {}) {
         throw new Error('--decline-final и --restore-final: только одна папка за раз');
       }
       options[argument === '--decline-final' ? 'declineFinal' : 'restoreFinal'] = folder;
+      index += 1;
+      continue;
+    }
+    if (argument === '--pack') {
+      const folder = argv[index + 1];
+      if (typeof folder !== 'string' || folder.startsWith('--') || !isSafeName(folder)) {
+        throw new Error('--pack: неверная папка ролика');
+      }
+      options.pack = folder;
       index += 1;
       continue;
     }
@@ -374,6 +420,12 @@ function main(argv = process.argv.slice(2), { write = (line) => console.log(line
       write(USAGE);
       return 0;
     }
+    if (options.pack) {
+      const item = buildInbox({ projectsDir: options.projectsDir }).find((entry) => entry.folder === options.pack);
+      if (!item) throw new Error('по этому ролику во входящих пусто');
+      write(formatRevisionPack(item, { projectsDir: options.projectsDir, cwd }));
+      return 0;
+    }
     if (options.declineFinal) {
       const briefPath = changeFinalDeclined(options.projectsDir, options.declineFinal, true);
       write(`Финал не нужен: ${stripControls(options.declineFinal)} (${stripControls(briefPath)}). Строки «Утверждено» во входящих больше нет.`);
@@ -427,5 +479,6 @@ function main(argv = process.argv.slice(2), { write = (line) => console.log(line
 if (require.main === module) process.exitCode = main();
 
 module.exports = {
+  wordsAround,
   USAGE, buildInbox, formatInbox, formatSourceTime, main, parseInboxOptions,
 };

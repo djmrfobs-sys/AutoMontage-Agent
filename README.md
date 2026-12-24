@@ -1,5 +1,7 @@
 # AutoMontage-Agent 🎬
 
+Контент-комбайн начинается с локального паспорта: `node scripts/cli.js content init <id> --name <название>`, затем после заполнения `node scripts/cli.js content check <id>`. Для проверенной темы используй `node scripts/cli.js content topic init <id> <topic-id> --title <тема>` и после заполнения `node scripts/cli.js content topic check <id> <topic-id>`. Карточка хранится только в `content-workspaces/`; сценарий и ролик эти команды не создают. Подробнее: [маршрут комбайна](docs/CONTENT-COMBAIN.md).
+
 Движок автомонтажа для ИИ-агента (Claude Code / Codex). Из видео со спикером собирает ролик с
 субтитрами, графикой, B-roll и музыкой. Режим `motion-reel` создаёт анимационный ролик без камеры
 из озвучки: текст, карточки, схемы, списки, счётчики и CTA. Монтаж и рендер работают локально.
@@ -770,6 +772,8 @@ automontage inbox                    # что пульт передал аген
 automontage inbox --decline-final <папка>  # «финал не нужен» – только по словам пользователя
 automontage inbox --restore-final <папка>  # снова собрать финал этой утверждённой версии
 automontage inbox --ack-final-qa <папка>   # отчёт фоновой проверки финала просмотрен
+automontage inbox --pack <папка>           # короткий пакет правок для новой сессии агента
+automontage highlights <файл> --words <words.json>  # кандидаты в клипы длинного ролика по звуку
 ```
 
 Пульт работает без интернета и только на вашем компьютере. Он показывает текущую версию

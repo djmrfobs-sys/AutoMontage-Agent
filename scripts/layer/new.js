@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { probeMediaPath, probeVideo } = require('../media-probe');
+const { python } = require('../env');
 const { captureTool, runTool } = require('../process');
 const { assertRoughCutSettled } = require('../project/rough-cut-model');
 const { LAYER_NAME, formatNumber, nextLayerName, projectFrom, sha256File, writeJson } = require('./common');
@@ -163,8 +164,22 @@ function placeholders(layerDir, { width, height, fps }, runToolImpl) {
     '-frames:v', '1', path.join(layerDir, 'public', 'shots', 'placeholder.png')], { stage: 'layer placeholder screenshot' });
 }
 
+// Точка и высота лица в px кадра исходника (scripts/face-center.py, OpenCV из requirements.txt).
+// Распознавание – подсказка: нет Python/OpenCV или лицо не найдено – null, слой берёт точку по умолчанию.
+function detectFace(sourcePath, { width, height }) {
+  try {
+    const out = captureTool(python(), [path.join(ENGINE_ROOT, 'scripts', 'face-center.py'), sourcePath],
+      { maxBuffer: 1024 * 1024, stage: 'layer face detect' });
+    const face = JSON.parse(String(out).trim().split('\n').pop());
+    if (!face.found || ![face.x, face.y, face.h].every((v) => v > 0 && v <= 1)) return null;
+    return { x: Math.round(face.x * width), y: Math.round(face.y * height), h: Math.round(face.h * height) };
+  } catch {
+    return null;
+  }
+}
+
 // Всё содержимое свежей папки слоя. Любой отказ здесь – и run() убирает папку целиком.
-function scaffold({ projectDir, manifest, sourcePath, layerDir, source, profile, libraryDir, runToolImpl, notes }) {
+function scaffold({ projectDir, manifest, sourcePath, layerDir, source, profile, libraryDir, runToolImpl, detectFaceImpl, notes }) {
   fs.mkdirSync(path.join(layerDir, 'public', 'fonts'), { recursive: true });
   copyTemplate(layerDir);
   writeJson(path.join(layerDir, 'spelling.json'), {});
@@ -182,6 +197,7 @@ function scaffold({ projectDir, manifest, sourcePath, layerDir, source, profile,
   const sfx = copySfxLibrary(libraryDir, path.join(layerDir, 'public', 'sfx'));
   fs.writeFileSync(path.join(layerDir, 'src', 'sfx-library.js'), `// Сгенерировано automontage layer new.\nexport default ${JSON.stringify(sfx.library)};\n`);
   placeholders(layerDir, source, runToolImpl);
+  const face = detectFaceImpl(sourcePath, source);
   fs.writeFileSync(path.join(layerDir, 'public', 'SOURCE.md'), [
     '# Источники материалов слоя', '',
     '| Файл | Лицензия / автор | Источник | SHA-256 или команда |', '|---|---|---|---|',
@@ -195,14 +211,14 @@ function scaffold({ projectDir, manifest, sourcePath, layerDir, source, profile,
   writeJson(path.join(layerDir, 'layer.json'), {
     version: 1, composition: 'Layer', fps: source.fps, width: source.width, height: source.height,
     durationInFrames: source.durationInFrames,
-    // В project.json точки лица нет – стартовая точка по умолчанию, агент уточняет её в layer.json.
-    face: { x: Math.round(source.width * 0.5), y: Math.round(source.height * 0.41) },
+    // Распознанное лицо, иначе стартовая точка по умолчанию; агент уточняет её в layer.json.
+    face: face || { x: Math.round(source.width * 0.5), y: Math.round(source.height * 0.41) },
     profile, sfxMasterDb: -5, speaker: { src: 'speaker.mp4', lastFrame: source.lastFrame },
     // Один исходник на слой: layer words и layer check сверяют с ним текущий исходник проекта
     // (assertLayerSource); size и mtimeMs избавляют от sha256 неизменившегося файла.
     source: { localPath, sha256: speakerSha, size, mtimeMs, ...(Number.isInteger(revision) ? { revision } : {}) },
   });
-  return sfx;
+  return { ...sfx, face };
 }
 
 async function run(options, deps = {}) {
@@ -239,7 +255,7 @@ async function run(options, deps = {}) {
     claim = claimLayerDir(projectDir, options.dir);
     guard.state.claim = claim;
     try {
-      sfx = scaffold({ projectDir, manifest, sourcePath, layerDir: claim.layerDir, source, profile, libraryDir, runToolImpl, notes });
+      sfx = scaffold({ projectDir, manifest, sourcePath, layerDir: claim.layerDir, source, profile, libraryDir, runToolImpl, detectFaceImpl: deps.detectFace || detectFace, notes });
     } catch (error) {
       failure = withReleaseNote(error, claim, releaseLayerDir(claim));
     }
@@ -262,7 +278,7 @@ async function run(options, deps = {}) {
   if (sfx.unknownMeta.length) {
     warn(`⚠️ library.json описывает звуки без файла в библиотеке: ${sfx.unknownMeta.join(', ')}`);
   }
-  log(`✅ слой ${name}: ${source.durationInFrames} кадров ${source.width}×${source.height}@${formatNumber(source.fps)}, звуков в библиотеке: ${Object.keys(sfx.library.sounds).length}`);
+  log(`✅ слой ${name}: ${source.durationInFrames} кадров ${source.width}×${source.height}@${formatNumber(source.fps)}, звуков в библиотеке: ${Object.keys(sfx.library.sounds).length}, лицо: ${sfx.face ? 'распознано' : 'не распознано – проверьте face в layer.json'}`);
   log(`Дальше: правка ${name}/src/plan.js → automontage layer check --project-dir "${projectDir}" --layer ${name}`);
   return 0;
 }

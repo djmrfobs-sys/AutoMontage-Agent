@@ -158,8 +158,18 @@ export function fitCaptionWidth({ base, available, text, measure }) {
   return Math.floor(low * 4) / 4;
 }
 
-export function captionLane(width, height) {
+// Наибольший масштаб камеры вокруг точки лица (гейт G3): настолько вырастает лицо на крупном плане.
+const FACE_MAX_SCALE = 1.25;
+
+// Полоса субтитров: по умолчанию внизу safe-зоны. Если известна высота лица (face.h, px кадра) и на
+// крупном плане лицо дошло бы до нижней полосы, а верхняя свободна, – полоса переносится наверх.
+// Одно место на весь ролик: прыгающие субтитры читаются хуже. Без face.h поведение прежнее.
+export function captionLane(width, height, face) {
   const safe = safeRect(width, height);
   const k = width / (height > width ? 1080 : 1920);
-  return { x: safe.left, y: safe.bottom - 102 * k, w: safe.right - safe.left, h: 84 * k };
+  const lane = { x: safe.left, y: safe.bottom - 102 * k, w: safe.right - safe.left, h: 84 * k };
+  if (!(Number.isFinite(face?.y) && face?.h > 0)) return lane;
+  const half = (face.h / 2) * FACE_MAX_SCALE;
+  const top = { ...lane, y: safe.top + 18 * k };
+  return face.y + half > lane.y && face.y - half >= top.y + top.h ? top : lane;
 }

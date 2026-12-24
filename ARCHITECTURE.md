@@ -1,5 +1,7 @@
 # Архитектура AutoMontage-Agent
 
+Контент-комбайн хранит паспорт в `content-workspaces/<id>/passport.json`, а исследовательские карточки в `content-workspaces/<id>/topics/<topic-id>.json`. `scripts/content/project.js` и `scripts/content/topic.js` проверяют JSON по схемам и условия готовности; эта локальная папка исключена из Git. Карточка темы пока не создаёт сценарий и не меняет монтажный pipeline.
+
 Актуально на 2026-09-25. Документ описывает существующий код, а не будущую дорожную карту.
 
 ## 1. Назначение и границы
@@ -1354,7 +1356,8 @@ Remotion `OffthreadVideo`. `trimBefore = round(trimStartSec × fps)`, а дли�
 | Валидация и качество | `scripts/validate.js`, `scripts/quality-gate.js`, `scripts/dynamic-gate.js` |
 | Монтаж аудио/видео | `scripts/finish.js`, `scripts/finish-audio.js`, `scripts/mix-music.js`, `scripts/pack-tg.js` |
 | Длинные рендеры | `scripts/render-chunks.js` |
-| Паузы и кадрирование | `scripts/tighten.js`, `scripts/cut-pauses.js`, `scripts/reframe.py`, `scripts/face-center.py` |
+| Паузы и кадрирование | `scripts/tighten.js`, `scripts/cut-pauses.js`, `scripts/reframe.py`, `scripts/face-center.py` (его же вызывает `layer new` для точки лица) |
+| Предфильтр длинных роликов | `scripts/highlights.js` – окна по энергии звука, текст только этих окон |
 | Внешние темы | `scripts/load-ext-theme.js` |
 | Release gates | `scripts/check-release.js`, `scripts/smoke-release.js` |
 | Motion-kit (детали слоя) | `src/motion-kit/*` (чистые `core.js` и React `index.js`), `templates/motion-layer/` (стартовые файлы слоя), `scripts/remotion-webpack.js` (alias `@automontage/motion-kit`) |

@@ -14,13 +14,17 @@ cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface
 total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
 step = max(1, total // 40)  # ~40 проб по всему ролику
 
-xs, ys = [], []
+xs, ys, hs = [], [], []
+probes = 0
 i = 0
 while True:
-    ok, frame = cap.read()
-    if not ok:
+    if not cap.grab():
         break
     if i % step == 0:
+        ok, frame = cap.retrieve()
+        if not ok:
+            break
+        probes += 1
         h, w = frame.shape[:2]
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         faces = cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(40, 40))
@@ -28,13 +32,16 @@ while True:
             x, y, fw, fh = max(faces, key=lambda f: f[2] * f[3])
             xs.append((x + fw / 2) / w)
             ys.append((y + fh / 2) / h)
+            hs.append(fh / h)
     i += 1
 cap.release()
 
-if not ys:
+# Единичные срабатывания на узорах и предметах – не лицо спикера: нужна хотя бы половина проб.
+if not ys or len(ys) * 2 < probes:
     print(json.dumps({"x": 0.5, "y": 0.5, "found": False})); sys.exit(0)
 
 xs.sort(); ys.sort()
 mx = xs[len(xs) // 2]
 my = ys[len(ys) // 2]
-print(json.dumps({"x": round(mx, 4), "y": round(my, 4), "found": True, "samples": len(ys)}))
+hs.sort()
+print(json.dumps({"x": round(mx, 4), "y": round(my, 4), "h": round(hs[len(hs) // 2], 4), "found": True, "samples": len(ys)}))

@@ -198,3 +198,15 @@ test('round1 rounds to one decimal place', () => {
   assert.equal(kit.round1(29.333333), 29.3);
   assert.equal(kit.round1(44), 44);
 });
+
+test('caption lane moves to the top only when the measured face covers the bottom lane', () => {
+  const bottom = kit.captionLane(1080, 1920);
+  const top = { x: 70, y: 268, w: 880, h: 84 };
+  // Крупный план внизу кадра: лицо закрыло бы нижнюю полосу.
+  assert.deepEqual(kit.captionLane(1080, 1920, { x: 540, y: 1250, h: 400 }), top);
+  // Обычный кадр «говорящей головы» и старый слой без высоты лица – полоса не двигается.
+  assert.deepEqual(kit.captionLane(1080, 1920, { x: 540, y: 787, h: 400 }), bottom);
+  assert.deepEqual(kit.captionLane(1080, 1920, { x: 540, y: 1250 }), bottom);
+  // Лицо на весь кадр: верх тоже занят, остаётся обычное место.
+  assert.deepEqual(kit.captionLane(1080, 1920, { x: 540, y: 960, h: 1900 }), bottom);
+});
